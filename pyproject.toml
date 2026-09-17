@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nextpr"
+dynamic = ["version"]
+description = "Guess the next pull/merge request number on GitHub or GitLab (e.g. for towncrier fragments)"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+authors = [{ name = "Matteo Bachetti", email = "matteo.bachetti@inaf.it" }]
+keywords = ["towncrier", "github", "gitlab", "changelog", "pull request"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: Console",
+    "Topic :: Software Development :: Version Control :: Git",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+nextpr = "nextpr.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "nextpr.__version__" }
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+extend-select = ["I"]
