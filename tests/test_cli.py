@@ -73,13 +73,14 @@ def test_github_without_token(monkeypatch):
                     {"number": 40, "pull_request": {}},
                     {"number": 39},
                 ],
+                "/stacks?": [],
                 "/repos/o/r": {"has_discussions": True},
             }
         ),
     )
     number, counts, notes = cli.next_number("github", "github.com", "o/r")
     assert number == 42
-    assert counts == {"issues": 41, "pulls": 40}
+    assert counts == {"issues": 41, "pulls": 40, "stacks": 0}
     assert len(notes) == 1 and "Discussions" in notes[0]
 
 
@@ -92,6 +93,7 @@ def test_github_with_discussions(monkeypatch):
         fake_request(
             {
                 "/issues?": [{"number": 10, "pull_request": {}}],
+                "/stacks?": [],
                 "/graphql": {
                     "data": {
                         "repository": {
@@ -106,6 +108,37 @@ def test_github_with_discussions(monkeypatch):
     number, _, notes = cli.next_number("github", "github.com", "o/r")
     assert number == 13
     assert notes == []
+
+
+def test_github_with_stacks(monkeypatch):
+    """Stacks of pull requests share the counter, but only appear in their own list."""
+    monkeypatch.setattr(cli, "github_token", lambda host: None)
+    responses = {
+        "/issues?": [{"number": 1095, "pull_request": {}}],
+        "/stacks?": [{"number": 1096}, {"number": 1070}],
+        "/repos/o/r": {"has_discussions": False},
+    }
+    monkeypatch.setattr(cli, "_request", fake_request(responses))
+    number, counts, notes = cli.next_number("github", "github.com", "o/r")
+    assert number == 1097
+    assert counts["stacks"] == 1096
+    assert notes == []
+
+
+@pytest.mark.parametrize("code, n_notes", [(404, 0), (403, 1)])
+def test_github_stacks_unavailable(monkeypatch, code, n_notes):
+    """Servers without stacks (404) are fine; other failures give a warning, not an error."""
+    monkeypatch.setattr(cli, "github_token", lambda host: None)
+
+    def _request(url, headers, data=None):
+        if "/stacks?" in url:
+            raise cli.NextPRError("no stacks", code=code)
+        return [{"number": 5}] if "/issues?" in url else {}
+
+    monkeypatch.setattr(cli, "_request", _request)
+    number, _, notes = cli.next_number("github", "github.com", "o/r")
+    assert number == 6
+    assert len(notes) == n_notes
 
 
 def test_github_enterprise_api_base(monkeypatch):

@@ -1,7 +1,7 @@
 """Command-line tool printing the next available PR/MR number of a repository.
 
-GitHub: issues, pull requests and discussions share one counter, so the next
-PR number is the highest of the three plus one.
+GitHub: issues, pull requests, stacks of pull requests and discussions share one
+counter, so the next PR number is the highest of the four plus one.
 
 GitLab: merge requests and issues have separate counters (``!N`` vs ``#N``);
 by default the next merge request number is reported.
@@ -27,7 +27,11 @@ TIMEOUT = 20
 
 
 class NextPRError(Exception):
-    pass
+    """An expected failure. ``code`` is the HTTP status, if there is one."""
+
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 # ---------------------------------------------------------------- remotes
@@ -97,7 +101,9 @@ def _request(url, headers, data=None):
         hint = ""
         if exc.code in (401, 403, 404):
             hint = " (private repo, wrong path, or rate limit? try setting a token)"
-        raise NextPRError(f"HTTP {exc.code} for {url}{hint}: {body}") from exc
+        raise NextPRError(
+            f"HTTP {exc.code} for {url}{hint}: {body}", code=exc.code
+        ) from exc
     except urllib.error.URLError as exc:
         raise NextPRError(f"Cannot reach {url}: {exc.reason}") from exc
 
@@ -156,6 +162,17 @@ def github_numbers(host, path, token=None):
         [i for i in items if "pull_request" not in i], "number"
     )
     counts["pulls"] = _max_number([i for i in items if "pull_request" in i], "number")
+
+    # A stack of pull requests takes a number when it is created, but it is only
+    # visible in its own list.
+    try:
+        stacks = _request(
+            f"{api}/repos/{owner}/{repo}/stacks?per_page={PAGE_SIZE}", headers
+        )
+        counts["stacks"] = _max_number(stacks, "number")
+    except NextPRError as exc:
+        if exc.code != 404:  # 404: this server does not support stacks
+            notes.append(f"Could not check stacks; the number may be too low. {exc}")
 
     # Discussions share the counter but are only reachable via GraphQL (auth required).
     if token:

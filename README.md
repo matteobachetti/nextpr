@@ -26,8 +26,10 @@ fork setup), otherwise `origin`. Or pass `--repo URL` / `--remote NAME`.
 
 ## How it works
 
-* **GitHub** (incl. Enterprise): issues, PRs and discussions share one counter. The
-  result is the highest of the three + 1. Discussions need a token via GraphQL:
+* **GitHub** (incl. Enterprise): issues, PRs, stacks of PRs and discussions share one
+  counter. The result is the highest of the four + 1. A stack takes a number of its own
+  when it is created, i.e. when its second PR is added: if the first two PRs are 10
+  and 11, the stack is 12 and the third PR is 13. Discussions need a token via GraphQL:
   `GITHUB_TOKEN`/`GH_TOKEN`, or `gh auth token` is used automatically. Without one,
   a warning is printed if the repo has discussions enabled.
 * **GitLab** (gitlab.com or self-hosted): highest merge-request `iid` + 1. Set
