@@ -6,7 +6,7 @@ Guess the number your next pull request (GitHub) or merge request (GitLab) will 
 so you can name [towncrier](https://towncrier.readthedocs.io) fragments before opening it.
 
 ```bash
-pip install .            # or: pip install git+<repo-url>
+pip install nextpr
 nextpr                   # -> 206
 nextpr -t feature        # -> 206.feature.rst
 towncrier create $(nextpr).bugfix.rst
@@ -45,6 +45,14 @@ pip install -e .[test] pre-commit
 pre-commit install   # run ruff automatically before each commit
 pytest
 ```
+
+## Releasing
+
+1. Update `__version__` in `src/nextpr/__init__.py` and merge the change.
+2. Publish a GitHub release whose tag is `v` followed by that version, e.g. `v0.2.0`.
+
+The release is uploaded to PyPI automatically. If the tag and the version differ,
+nothing is uploaded.
 
 ## Caveats
 
