@@ -1,0 +1,72 @@
+name: Publish to PyPI
+
+# Publishing a GitHub release uploads the package to PyPI through "trusted
+# publishing": PyPI accepts uploads only from this workflow, which proves its
+# identity with a short-lived token issued by GitHub. No password or API token
+# is stored anywhere. See https://docs.pypi.org/trusted-publishers/
+#
+# Pull requests that touch the packaging only run the build job.
+
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - pyproject.toml
+      - src/nextpr/__init__.py
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+jobs:
+  # Building is kept apart from publishing, so that the build steps never run
+  # with the permission to upload.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Build and check the distributions
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check --strict dist/*
+
+      - name: Check that the release tag matches the package version
+        if: github.event_name == 'release'
+        run: |
+          if [ ! -f "dist/nextpr-${TAG#v}.tar.gz" ]; then
+            echo "Tag $TAG does not match the version in src/nextpr/__init__.py:"
+            ls dist/
+            exit 1
+          fi
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-package-distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.repository == 'matteobachetti/nextpr' && github.event_name == 'release'
+    needs: [build]
+    runs-on: ubuntu-latest
+    # PyPI trusts uploads only from this workflow running in this environment.
+    environment:
+      name: pypi
+      url: https://pypi.org/p/nextpr
+    permissions:
+      id-token: write  # needed to obtain the short-lived token for PyPI
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
